@@ -1,0 +1,38 @@
+services:
+  spark-master:
+    image: apache/spark:3.4.1
+    environment:
+      - SPARK_MODE=master
+    command: sh -c "/opt/spark/bin/spark-class org.apache.spark.deploy.master.Master & tail -f /dev/null"
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+    mem_limit: 2g
+    cpus: '3'
+    volumes:
+      - ./creditcard.csv:/app/creditcard.csv
+
+  spark-worker:
+    image: apache/spark:3.4.1
+    environment:
+      - SPARK_MODE=worker
+      - SPARK_MASTER_URL=spark://spark-master:7077
+    command: sh -c "/opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077 & tail -f /dev/null"
+    depends_on:
+      - spark-master
+    mem_limit: 2g
+    cpus: '3'
+    volumes:
+      - ./creditcard.csv:/app/creditcard.csv
+    deploy:
+      replicas: 2
+
+  app:
+    build: .
+    depends_on:
+      - spark-master
+    volumes:
+      - ./creditcard.csv:/app/creditcard.csv
+    command: /opt/spark/bin/spark-submit --master spark://spark-master:7077 --driver-memory 1g --executor-memory 1g /app/main.py
+    mem_limit: 2g
+    cpus: '3'
